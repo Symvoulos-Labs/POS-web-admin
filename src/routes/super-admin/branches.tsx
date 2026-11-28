@@ -18,16 +18,21 @@ import {
   type UpdateBranchRequest,
 } from "@/lib/api/branches";
 
-function StatusBadge({ status }: { status: Branch["status"] }) {
-  if (status === "ACTIVE") return <Badge variant="success">ACTIVE</Badge>;
-  if (status === "MAINTENANCE") return <Badge variant="warning">MAINTENANCE</Badge>;
+function isBranchActive(branch: Pick<Branch, "active" | "status">): boolean {
+  if (typeof branch.active === "boolean") return branch.active;
+  return branch.status === "ACTIVE";
+}
+
+function StatusBadge({ branch }: { branch: Pick<Branch, "active" | "status"> }) {
+  if (branch.status === "MAINTENANCE") return <Badge variant="warning">MAINTENANCE</Badge>;
+  if (isBranchActive(branch)) return <Badge variant="success">ACTIVE</Badge>;
   return <Badge variant="outline">INACTIVE</Badge>;
 }
 
 function SkeletonRow() {
   return (
     <tr className="border-b border-border">
-      {Array.from({ length: 6 }).map((_, i) => (
+      {Array.from({ length: 7 }).map((_, i) => (
         <td key={i} className="px-4 py-3">
           <div className="h-4 w-full animate-pulse rounded bg-muted" />
         </td>
@@ -150,41 +155,54 @@ function TokenModal({
   open,
   onClose,
   token,
+  isLoading,
 }: {
   open: boolean;
   onClose: () => void;
-  token: string;
+  token: string | null;
+  isLoading?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
 
   function handleCopy() {
+    if (!token) return;
     navigator.clipboard.writeText(token);
     setCopied(true);
-    // Close the modal after copying so the token disappears as expected
-    onClose();
+    toast.success("Token copied to clipboard");
     setTimeout(() => setCopied(false), 2000);
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog.Root open={open} onOpenChange={(o) => !o && !isLoading && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card p-6 shadow-xl">
           <Dialog.Title className="mb-2 text-lg font-semibold">Branch Token</Dialog.Title>
-          <div className="mb-3 rounded-md border border-warning bg-warning-soft p-3 text-sm text-warning-foreground">
-            ⚠ This token will not be shown again. Copy it now.
-          </div>
-          <div className="mb-4 flex items-center gap-2 rounded-md border border-border bg-muted p-3">
-            <code className="flex-1 break-all font-mono text-xs">{token}</code>
-            <button
-              onClick={handleCopy}
-              className="shrink-0 text-muted-foreground hover:text-foreground"
-            >
-              {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
-            </button>
-          </div>
+          {isLoading || !token ? (
+            <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
+              <RefreshCw className="size-4 animate-spin text-primary" />
+              <span>Generating new branch token…</span>
+            </div>
+          ) : (
+            <>
+              <div className="mb-3 rounded-md border border-warning bg-warning-soft p-3 text-sm text-warning-foreground">
+                ⚠ This token will not be shown again. Copy it now.
+              </div>
+              <div className="mb-4 flex items-center gap-2 rounded-md border border-border bg-muted p-3">
+                <code className="flex-1 break-all font-mono text-xs">{token}</code>
+                <button
+                  onClick={handleCopy}
+                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                >
+                  {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
+                </button>
+              </div>
+            </>
+          )}
           <div className="flex justify-end">
-            <Button onClick={onClose}>Done</Button>
+            <Button onClick={onClose} disabled={isLoading}>
+              Done
+            </Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -205,19 +223,22 @@ export function BranchesPage() {
 
 // Optimistically update branch status in cache for instant UI feedback
   const toggleStatus = useMutation({
-    mutationFn: (branch: Branch) =>
-      // Toggle the status field between ACTIVE and INACTIVE
-      updateBranch(branch.id, {
-        status: branch.status === "ACTIVE" ? "INACTIVE" : "ACTIVE",
-      }),
+    mutationFn: (branch: Branch) => {
+      const nextActive = !isBranchActive(branch);
+      return updateBranch(branch.id, {
+        active: nextActive,
+        status: nextActive ? "ACTIVE" : "INACTIVE",
+      });
+    },
     // Optimistic update
     onMutate: async (branch: Branch) => {
       await queryClient.cancelQueries({ queryKey: ["branches"] });
       const previous = queryClient.getQueryData<Branch[]>(["branches"]);
+      const nextActive = !isBranchActive(branch);
       if (previous) {
         queryClient.setQueryData<Branch[]>(["branches"], previous.map((b) =>
           b.id === branch.id
-            ? { ...b, status: branch.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" }
+            ? { ...b, active: nextActive, status: nextActive ? "ACTIVE" : "INACTIVE" }
             : b,
         ));
       }
@@ -237,10 +258,18 @@ export function BranchesPage() {
   const refreshToken = useMutation({
     mutationFn: (id: string) => refreshBranchToken(id),
     onSuccess: (data) => {
-      setTokenModal(data.branchToken);
-      setTokenModalOpen(true);
+      const token = data.token ?? data.branchToken;
+      if (token) {
+        setTokenModal(token);
+      } else {
+        setTokenModalOpen(false);
+        toast.error("No token returned from server");
+      }
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      setTokenModalOpen(false);
+      toast.error(e.message);
+    },
   });
 
   return (
@@ -269,11 +298,11 @@ export function BranchesPage() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
+              <th className="px-4 py-3 text-left font-semibold">Branch ID</th>
               <th className="px-4 py-3 text-left font-semibold">Name</th>
               <th className="px-4 py-3 text-left font-semibold">Status</th>
               <th className="px-4 py-3 text-left font-semibold">Address</th>
               <th className="px-4 py-3 text-left font-semibold">Phone</th>
-              <th className="px-4 py-3 text-left font-semibold">Token</th>
               <th className="px-4 py-3 text-left font-semibold">Created At</th>
               <th className="px-4 py-3 text-right font-semibold">Actions</th>
             </tr>
@@ -283,13 +312,13 @@ export function BranchesPage() {
               Array.from({ length: 4 }).map((_, i) => <SkeletonRow key={i} />)}
             {branches?.map((b) => (
               <tr key={b.id} className="border-b border-border last:border-0 hover:bg-muted/30">
+                <td className="px-4 py-3 font-mono text-xs">{b.id}</td>
                 <td className="px-4 py-3 font-medium">{b.name}</td>
                 <td className="px-4 py-3">
-                  <StatusBadge status={b.status} />
+                  <StatusBadge branch={b} />
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{b.address}</td>
                 <td className="px-4 py-3 text-muted-foreground">{b.phone}</td>
-                <td className="px-4 py-3 text-muted-foreground">{b.branchToken ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{new Date(b.createdAt).toLocaleDateString()}</td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1">
@@ -305,14 +334,18 @@ export function BranchesPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => toggleStatus.mutate(b)}
-                      title={b.status === "ACTIVE" ? "Deactivate" : "Activate"}
+                      title={isBranchActive(b) ? "Deactivate" : "Activate"}
                     >
-                      {b.status === "ACTIVE" ? "⏸" : "▶"}
+                      {isBranchActive(b) ? "⏸" : "▶"}
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => refreshToken.mutate(b.id)}
+                      onClick={() => {
+                        setTokenModal(null);
+                        setTokenModalOpen(true);
+                        refreshToken.mutate(b.id);
+                      }}
                       title="Refresh Token"
                     >
                       <RefreshCw className="size-3.5" />
@@ -340,16 +373,15 @@ export function BranchesPage() {
           branch={editBranch}
         />
       )}
-      {tokenModal && (
-        <TokenModal
-          open={tokenModalOpen}
-          token={tokenModal}
-          onClose={() => {
-            setTokenModal(null);
-            setTokenModalOpen(false);
-          }}
-        />
-      )}
+      <TokenModal
+        open={tokenModalOpen}
+        token={tokenModal}
+        isLoading={refreshToken.isPending}
+        onClose={() => {
+          setTokenModal(null);
+          setTokenModalOpen(false);
+        }}
+      />
     </div>
   );
 }

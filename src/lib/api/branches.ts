@@ -30,7 +30,10 @@ export interface UpdateBranchRequest {
 }
 
 export interface RefreshTokenResponse {
-  branchToken: string;
+  branchId?: string;
+  token?: string;
+  branchToken?: string;
+  message?: string;
 }
 
 export function fetchBranches(): Promise<Branch[]> {
