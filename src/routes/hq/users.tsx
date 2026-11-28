@@ -12,6 +12,7 @@ import {
   fetchUsers,
   createUser,
   updateUser,
+  deleteUser,
   resetPassword,
   type AdminUser,
   type CreateUserRequest,
@@ -44,11 +45,21 @@ function UserFormModal({
     fullName: user?.fullName ?? "",
     role: user?.role ?? "CASHIER",
     branchId: user?.branchId ?? undefined,
+    pin: "",
   });
 
   const { data: branches } = useQuery({
     queryKey: ["branches"],
     queryFn: fetchBranches,
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => deleteUser(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      toast.success("User deleted");
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 
   const needsBranch = BRANCH_ROLES.includes(form.role);
@@ -83,7 +94,11 @@ function UserFormModal({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (user) updateMut.mutate();
-    else createMut.mutate(form);
+    else
+      createMut.mutate({
+        ...form,
+        pin: form.pin?.trim() ? form.pin.trim() : undefined,
+      });
   }
 
   return (
@@ -124,6 +139,21 @@ function UserFormModal({
                   value={form.password}
                   onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                   required
+                />
+              </div>
+            )}
+            {!user && (
+              <div className="space-y-1">
+                <Label htmlFor="pin">PIN (optional, 4–6 characters)</Label>
+                <Input
+                  id="pin"
+                  type="password"
+                  inputMode="numeric"
+                  minLength={4}
+                  maxLength={6}
+                  placeholder="4–6 digits"
+                  value={form.pin ?? ""}
+                  onChange={(e) => setForm((f) => ({ ...f, pin: e.target.value }))}
                 />
               </div>
             )}
@@ -268,6 +298,15 @@ export function UsersPage() {
     queryFn: fetchBranches,
   });
 
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => deleteUser(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      toast.success("User deleted");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   // Optimistically update user active status in cache for immediate UI feedback
   const toggleActive = useMutation({
     mutationFn: (u: AdminUser) => updateUser(u.id, { active: !u.active }),
@@ -405,6 +444,19 @@ export function UsersPage() {
                       onClick={() => setResetUser(u)}
                     >
                       Reset Pwd
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive"
+                      disabled={deleteMut.isPending}
+                      onClick={() => {
+                        if (window.confirm(`Delete user "${u.username}"?`)) {
+                          deleteMut.mutate(u.id);
+                        }
+                      }}
+                    >
+                      Delete
                     </Button>
                   </div>
                 </td>

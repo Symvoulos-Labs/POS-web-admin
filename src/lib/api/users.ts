@@ -24,6 +24,7 @@ export interface CreateUserRequest {
   fullName: string;
   role: UserRole;
   branchId?: string;
+  pin?: string;
 }
 
 export interface UpdateUserRequest {
