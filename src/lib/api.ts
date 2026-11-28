@@ -10,6 +10,11 @@
 
 import { getAuth, clearAuth } from "./auth";
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(
+  /\/+$/,
+  "",
+);
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -50,7 +55,7 @@ async function request<T>(
     headers["Authorization"] = `Bearer ${auth.token}`;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
 
   if (res.status === 401) {
     clearAuth();

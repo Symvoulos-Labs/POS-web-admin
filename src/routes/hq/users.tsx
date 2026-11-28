@@ -268,10 +268,31 @@ export function UsersPage() {
     queryFn: fetchBranches,
   });
 
+  // Optimistically update user active status in cache for immediate UI feedback
   const toggleActive = useMutation({
     mutationFn: (u: AdminUser) => updateUser(u.id, { active: !u.active }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["users"] }),
-    onError: (e: Error) => toast.error(e.message),
+    // Optimistic update
+    onMutate: async (u: AdminUser) => {
+      await queryClient.cancelQueries({ queryKey: ["users"] });
+      const previous = queryClient.getQueryData<AdminUser[]>(["users"]);
+      if (previous) {
+        queryClient.setQueryData<AdminUser[]>(["users"],
+          previous.map((user) =>
+            user.id === u.id ? { ...user, active: !u.active } : user,
+          ),
+        );
+      }
+      return { previous };
+    },
+    onError: (err, _u, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["users"], context.previous);
+      }
+      toast.error((err as Error).message);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+    },
   });
 
   const branchMap = Object.fromEntries(branches?.map((b) => [b.id, b.name]) ?? []);

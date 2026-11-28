@@ -160,6 +160,8 @@ function TokenModal({
   function handleCopy() {
     navigator.clipboard.writeText(token);
     setCopied(true);
+    // Close the modal after copying so the token disappears as expected
+    onClose();
     setTimeout(() => setCopied(false), 2000);
   }
 
@@ -194,24 +196,50 @@ export function BranchesPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editBranch, setEditBranch] = useState<Branch | null>(null);
   const [tokenModal, setTokenModal] = useState<string | null>(null);
+  const [tokenModalOpen, setTokenModalOpen] = useState(false);
 
   const { data: branches, isLoading, isError, refetch } = useQuery({
     queryKey: ["branches"],
     queryFn: fetchBranches,
   });
 
+// Optimistically update branch status in cache for instant UI feedback
   const toggleStatus = useMutation({
     mutationFn: (branch: Branch) =>
+      // Toggle the status field between ACTIVE and INACTIVE
       updateBranch(branch.id, {
-        active: !branch.active,
+        status: branch.status === "ACTIVE" ? "INACTIVE" : "ACTIVE",
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["branches"] }),
-    onError: (e: Error) => toast.error(e.message),
+    // Optimistic update
+    onMutate: async (branch: Branch) => {
+      await queryClient.cancelQueries({ queryKey: ["branches"] });
+      const previous = queryClient.getQueryData<Branch[]>(["branches"]);
+      if (previous) {
+        queryClient.setQueryData<Branch[]>(["branches"], previous.map((b) =>
+          b.id === branch.id
+            ? { ...b, status: branch.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" }
+            : b,
+        ));
+      }
+      return { previous };
+    },
+    onError: (err, _branch, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["branches"], context.previous);
+      }
+      toast.error((err as Error).message);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["branches"] });
+    },
   });
 
   const refreshToken = useMutation({
     mutationFn: (id: string) => refreshBranchToken(id),
-    onSuccess: (data) => setTokenModal(data.branchToken),
+    onSuccess: (data) => {
+      setTokenModal(data.branchToken);
+      setTokenModalOpen(true);
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -245,6 +273,7 @@ export function BranchesPage() {
               <th className="px-4 py-3 text-left font-semibold">Status</th>
               <th className="px-4 py-3 text-left font-semibold">Address</th>
               <th className="px-4 py-3 text-left font-semibold">Phone</th>
+              <th className="px-4 py-3 text-left font-semibold">Token</th>
               <th className="px-4 py-3 text-left font-semibold">Created At</th>
               <th className="px-4 py-3 text-right font-semibold">Actions</th>
             </tr>
@@ -256,13 +285,12 @@ export function BranchesPage() {
               <tr key={b.id} className="border-b border-border last:border-0 hover:bg-muted/30">
                 <td className="px-4 py-3 font-medium">{b.name}</td>
                 <td className="px-4 py-3">
-                  <StatusBadge status={b.active ? "ACTIVE" : "INACTIVE"} />
+                  <StatusBadge status={b.status} />
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{b.address}</td>
                 <td className="px-4 py-3 text-muted-foreground">{b.phone}</td>
-                <td className="px-4 py-3 text-muted-foreground">
-                  {new Date(b.createdAt).toLocaleDateString()}
-                </td>
+                <td className="px-4 py-3 text-muted-foreground">{b.branchToken ?? "—"}</td>
+                <td className="px-4 py-3 text-muted-foreground">{new Date(b.createdAt).toLocaleDateString()}</td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1">
                     <Button
@@ -277,9 +305,9 @@ export function BranchesPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => toggleStatus.mutate(b)}
-                      title={b.active ? "Deactivate" : "Activate"}
+                      title={b.status === "ACTIVE" ? "Deactivate" : "Activate"}
                     >
-                      {b.active ? "⏸" : "▶"}
+                      {b.status === "ACTIVE" ? "⏸" : "▶"}
                     </Button>
                     <Button
                       variant="ghost"
@@ -295,7 +323,7 @@ export function BranchesPage() {
             ))}
             {!isLoading && !isError && branches?.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   No branches found.
                 </td>
               </tr>
@@ -313,7 +341,14 @@ export function BranchesPage() {
         />
       )}
       {tokenModal && (
-        <TokenModal open token={tokenModal} onClose={() => setTokenModal(null)} />
+        <TokenModal
+          open={tokenModalOpen}
+          token={tokenModal}
+          onClose={() => {
+            setTokenModal(null);
+            setTokenModalOpen(false);
+          }}
+        />
       )}
     </div>
   );
