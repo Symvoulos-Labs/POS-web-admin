@@ -6,9 +6,12 @@ import { AdminShell } from "./components/layout/AdminShell";
 import { BranchesPage } from "./routes/super-admin/branches";
 import { SyncMonitorPage } from "./routes/super-admin/sync-monitor";
 import { DeadLetterPage } from "./routes/super-admin/dead-letter";
+import { SettingsPage } from "./routes/super-admin/settings";
 import { CatalogPage } from "./routes/hq/catalog";
 import { InventoryPage } from "./routes/hq/inventory";
 import { ReportsPage } from "./routes/hq/reports";
+import { UsersPage } from "./routes/hq/users";
+import { PricingPage } from "./routes/hq/pricing";
 import { SlipsPage } from "./routes/orders/slips";
 import { FulfillmentPage } from "./routes/orders/fulfillment";
 
@@ -79,6 +82,12 @@ const deadLetterRoute = createRoute({
   component: DeadLetterPage,
 });
 
+const settingsRoute = createRoute({
+  getParentRoute: () => superAdminRoute,
+  path: "/settings",
+  component: SettingsPage,
+});
+
 /** ---- HQ routes (/hq/**) — ROLE_SUPER_ADMIN | ROLE_HQ_ADMIN ---- */
 const hqRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -107,6 +116,18 @@ const reportsRoute = createRoute({
   getParentRoute: () => hqRoute,
   path: "/reports",
   component: ReportsPage,
+});
+
+const usersRoute = createRoute({
+  getParentRoute: () => hqRoute,
+  path: "/users",
+  component: UsersPage,
+});
+
+const pricingRoute = createRoute({
+  getParentRoute: () => hqRoute,
+  path: "/pricing",
+  component: PricingPage,
 });
 
 /** ---- Orders routes (/orders/**) — ROLE_SUPER_ADMIN | ROLE_HQ_ADMIN ---- */
@@ -138,8 +159,19 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   indexRoute,
   authenticatedRoute.addChildren([
-    superAdminRoute.addChildren([branchesRoute, syncMonitorRoute, deadLetterRoute]),
-    hqRoute.addChildren([catalogRoute, inventoryRoute, reportsRoute]),
+    superAdminRoute.addChildren([
+      branchesRoute,
+      syncMonitorRoute,
+      deadLetterRoute,
+      settingsRoute,
+    ]),
+    hqRoute.addChildren([
+      catalogRoute,
+      inventoryRoute,
+      reportsRoute,
+      usersRoute,
+      pricingRoute,
+    ]),
     ordersRoute.addChildren([slipsRoute, fulfillmentRoute]),
   ]),
 ]);

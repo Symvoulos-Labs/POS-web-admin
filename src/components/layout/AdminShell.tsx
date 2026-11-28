@@ -10,9 +10,12 @@ import {
   Package,
   PackageSearch,
   Radio,
+  Settings,
   ShoppingBag,
+  Tag,
   TriangleAlert,
   BarChart3,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -33,7 +36,6 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { label: "Branches", to: "/super-admin/branches", icon: <Building2 />, requiredRole: "ROLE_SUPER_ADMIN" },
       { label: "Sync Monitor", to: "/super-admin/sync-monitor", icon: <Radio />, requiredRole: "ROLE_SUPER_ADMIN" },
-      { label: "Dead-Letter Queue", to: "/super-admin/dead-letter", icon: <TriangleAlert />, requiredRole: "ROLE_SUPER_ADMIN" },
     ],
   },
   {
@@ -41,7 +43,8 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { label: "Catalog", to: "/hq/catalog", icon: <LayoutDashboard /> },
       { label: "Inventory", to: "/hq/inventory", icon: <Package /> },
-      { label: "Reports", to: "/hq/reports", icon: <BarChart3 /> },
+      { label: "Pricing", to: "/hq/pricing", icon: <Tag /> },
+      { label: "Staff & Users", to: "/hq/users", icon: <Users /> },
     ],
   },
   {

@@ -104,7 +104,31 @@ export function adminPatch<T>(path: string, body: unknown): Promise<T> {
   });
 }
 
+/** PUT /api/v1/admin/<path> */
+export function adminPut<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(`/api/v1/admin/${path}`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
 /** DELETE /api/v1/admin/<path> */
 export function adminDelete<T>(path: string): Promise<T> {
   return request<T>(`/api/v1/admin/${path}`, { method: "DELETE" });
+}
+
+/** Spring Data Page<T> envelope */
+export interface PageResponse<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+}
+
+/** Unwrap a Spring Data Page<T> or return an existing array as-is */
+export function unwrapPage<T>(res: PageResponse<T> | T[]): T[] {
+  if (Array.isArray(res)) return res;
+  if (res && Array.isArray(res.content)) return res.content;
+  return [];
 }
