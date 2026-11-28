@@ -29,19 +29,15 @@ export interface Product {
 }
 
 export interface CreateProductRequest {
-  sku: string;
+  categoryId?: string;
   name: string;
   description?: string;
-  imageUrl?: string;
-  categoryId: string;
   price: number;
-  costPrice?: number;
-  taxRate?: number;
-  uom?: string;
-  isScaleItem?: boolean;
+  sku: string;
+  imageUrl?: string;
   specs?: string;
   warranty?: string;
-  active?: boolean;
+  barcodes?: string[];
 }
 
 export interface UpdateProductRequest {

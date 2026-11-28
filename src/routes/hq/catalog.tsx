@@ -46,23 +46,33 @@ function ProductModal({
   product?: Product;
   categories: Category[];
 }) {
-  const [form, setForm] = useState<CreateProductRequest>({
+  const [form, setForm] = useState<CreateProductRequest & { active: boolean }>({
     sku: product?.sku ?? "",
     name: product?.name ?? "",
     description: product?.description ?? "",
     imageUrl: product?.imageUrl ?? "",
     categoryId: product?.categoryId ?? (categories[0]?.id ?? ""),
     price: product?.price ?? 0,
-    costPrice: product?.costPrice ?? 0,
-    taxRate: product?.taxRate ?? 0,
-    uom: product?.uom ?? "PCS",
-    isScaleItem: product?.isScaleItem ?? false,
+    specs: product?.specs ?? "",
+    warranty: product?.warranty ?? "",
+    barcodes: product?.barcodes ?? [],
     active: product?.active ?? true,
   });
   const [newBarcode, setNewBarcode] = useState("");
 
   const createMut = useMutation({
-    mutationFn: () => createProduct(form),
+    mutationFn: () =>
+      createProduct({
+        categoryId: form.categoryId,
+        name: form.name,
+        description: form.description,
+        price: form.price,
+        sku: form.sku,
+        imageUrl: form.imageUrl,
+        specs: form.specs,
+        warranty: form.warranty,
+        barcodes: form.barcodes,
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
       toast.success("Product created");
@@ -72,7 +82,17 @@ function ProductModal({
   });
 
   const updateMut = useMutation({
-    mutationFn: () => updateProduct(product!.id, { ...form, active: form.active ?? true }),
+    mutationFn: () =>
+      updateProduct(product!.id, {
+        categoryId: form.categoryId ?? "",
+        name: form.name,
+        description: form.description,
+        price: form.price,
+        imageUrl: form.imageUrl,
+        specs: form.specs,
+        warranty: form.warranty,
+        active: form.active,
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
       toast.success("Product updated");
@@ -122,14 +142,21 @@ function ProductModal({
                   value={form.sku}
                   onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))}
                   required
+                  disabled={!!product}
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="uom">UOM</Label>
+                <Label htmlFor="price">Price</Label>
                 <Input
-                  id="uom"
-                  value={form.uom ?? ""}
-                  onChange={(e) => setForm((f) => ({ ...f, uom: e.target.value }))}
+                  id="price"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={form.price}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, price: parseFloat(e.target.value) || 0 }))
+                  }
+                  required
                 />
               </div>
             </div>
@@ -174,103 +201,91 @@ function ProductModal({
                 ))}
               </select>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="price">Price</Label>
+                <Label htmlFor="specs">Specs</Label>
                 <Input
-                  id="price"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.price}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, price: parseFloat(e.target.value) || 0 }))
-                  }
-                  required
+                  id="specs"
+                  value={form.specs ?? ""}
+                  onChange={(e) => setForm((f) => ({ ...f, specs: e.target.value }))}
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="costPrice">Cost Price</Label>
+                <Label htmlFor="warranty">Warranty</Label>
                 <Input
-                  id="costPrice"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.costPrice ?? ""}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, costPrice: parseFloat(e.target.value) || 0 }))
-                  }
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="taxRate">Tax Rate %</Label>
-                <Input
-                  id="taxRate"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.taxRate ?? ""}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, taxRate: parseFloat(e.target.value) || 0 }))
-                  }
+                  id="warranty"
+                  value={form.warranty ?? ""}
+                  onChange={(e) => setForm((f) => ({ ...f, warranty: e.target.value }))}
                 />
               </div>
             </div>
-            <div className="flex gap-6">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={form.isScaleItem ?? false}
-                  onChange={(e) => setForm((f) => ({ ...f, isScaleItem: e.target.checked }))}
-                />
-                Scale Item
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={form.active ?? true}
-                  onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
-                />
-                Active
-              </label>
-            </div>
-
             {product && (
-              <div className="space-y-2 rounded-md border border-border p-3">
-                <p className="text-xs font-semibold text-muted-foreground">Barcodes</p>
-                <div className="space-y-1">
-                  {product.barcodes?.map((b) => (
-                    <div key={b} className="flex items-center justify-between">
-                      <code className="text-xs">{b}</code>
-                      <button
-                        type="button"
-                        onClick={() => deleteBarcodeMut.mutate(b)}
-                        className="text-destructive hover:opacity-70"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <Input
-                    value={newBarcode}
-                    onChange={(e) => setNewBarcode(e.target.value)}
-                    placeholder="Add barcode…"
-                    className="h-7 text-xs"
+              <div className="flex gap-6">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.active}
+                    onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
                   />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => addBarcodeMut.mutate()}
-                    disabled={!newBarcode || addBarcodeMut.isPending}
-                  >
-                    Add
-                  </Button>
-                </div>
+                  Active
+                </label>
               </div>
             )}
+
+            <div className="space-y-2 rounded-md border border-border p-3">
+              <p className="text-xs font-semibold text-muted-foreground">Barcodes</p>
+              <div className="space-y-1">
+                {(product ? product.barcodes : form.barcodes)?.map((b) => (
+                  <div key={b} className="flex items-center justify-between">
+                    <code className="text-xs">{b}</code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (product) {
+                          deleteBarcodeMut.mutate(b);
+                        } else {
+                          setForm((f) => ({
+                            ...f,
+                            barcodes: (f.barcodes ?? []).filter((code) => code !== b),
+                          }));
+                        }
+                      }}
+                      className="text-destructive hover:opacity-70"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  value={newBarcode}
+                  onChange={(e) => setNewBarcode(e.target.value)}
+                  placeholder="Add barcode…"
+                  className="h-7 text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    if (product) {
+                      addBarcodeMut.mutate();
+                    } else if (newBarcode.trim()) {
+                      const code = newBarcode.trim();
+                      setForm((f) => ({
+                        ...f,
+                        barcodes: f.barcodes?.includes(code) ? f.barcodes : [...(f.barcodes ?? []), code],
+                      }));
+                      setNewBarcode("");
+                    }
+                  }}
+                  disabled={!newBarcode.trim() || (product ? addBarcodeMut.isPending : false)}
+                >
+                  Add
+                </Button>
+              </div>
+            </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={onClose}>
