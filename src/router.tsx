@@ -12,6 +12,7 @@ import { InventoryPage } from "./routes/hq/inventory";
 import { ReportsPage } from "./routes/hq/reports";
 import { UsersPage } from "./routes/hq/users";
 import { PricingPage } from "./routes/hq/pricing";
+import { InstallmentsPage } from "./routes/hq/installments";
 import { SlipsPage } from "./routes/orders/slips";
 import { FulfillmentPage } from "./routes/orders/fulfillment";
 
@@ -130,6 +131,12 @@ const pricingRoute = createRoute({
   component: PricingPage,
 });
 
+const installmentsRoute = createRoute({
+  getParentRoute: () => hqRoute,
+  path: "/installments",
+  component: InstallmentsPage,
+});
+
 /** ---- Orders routes (/orders/**) — ROLE_SUPER_ADMIN | ROLE_HQ_ADMIN ---- */
 const ordersRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -171,6 +178,7 @@ const routeTree = rootRoute.addChildren([
       reportsRoute,
       usersRoute,
       pricingRoute,
+      installmentsRoute,
     ]),
     ordersRoute.addChildren([slipsRoute, fulfillmentRoute]),
   ]),

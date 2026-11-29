@@ -44,6 +44,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { label: "Catalog", to: "/hq/catalog", icon: <LayoutDashboard /> },
       { label: "Inventory", to: "/hq/inventory", icon: <Package /> },
       { label: "Pricing", to: "/hq/pricing", icon: <Tag /> },
+      { label: "Installments", to: "/hq/installments", icon: <BarChart3 /> },
       { label: "Staff & Users", to: "/hq/users", icon: <Users /> },
     ],
   },
