@@ -15,6 +15,10 @@ export default defineConfig(({ mode }) => {
           target: env["CENTRAL_API_URL"] || "http://localhost:8080",
           changeOrigin: true,
         },
+        "/uploads": {
+          target: env["CENTRAL_API_URL"] || "http://localhost:8080",
+          changeOrigin: true,
+        },
       },
     },
   };

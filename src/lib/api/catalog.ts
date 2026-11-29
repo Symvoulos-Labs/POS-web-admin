@@ -102,3 +102,57 @@ export function addBarcode(productId: string, code: string): Promise<void> {
 export function deleteBarcode(productId: string, barcode: string): Promise<void> {
   return adminDelete<void>(`products/${productId}/barcodes/${encodeURIComponent(barcode)}`);
 }
+
+/**
+ * Resolve a product imageUrl for display in Web Admin.
+ * Relative paths like `/uploads/products/...` are resolved against VITE_API_BASE_URL
+ * (or left relative so Vite's `/uploads` proxy handles them in dev).
+ */
+export function resolveAdminImageUrl(imageUrl?: string | null): string {
+  if (!imageUrl) return "";
+  if (imageUrl.startsWith("/")) {
+    const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+    return apiBase ? `${apiBase}${imageUrl}` : imageUrl;
+  }
+  return imageUrl;
+}
+
+/**
+ * Upload or replace a product photo via Channel 3 (Admin).
+ * Sends multipart/form-data to POST /api/v1/admin/products/{productId}/image.
+ * Returns the updated Product with the new imageUrl.
+ */
+export async function uploadProductImage(productId: string, file: File): Promise<Product> {
+  const { getAuth, clearAuth } = await import("../auth");
+  const auth = getAuth();
+  const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const headers: Record<string, string> = {};
+  if (auth) headers["Authorization"] = `Bearer ${auth.token}`;
+
+  const res = await fetch(`${API_BASE_URL}/api/v1/admin/products/${productId}/image`, {
+    method: "POST",
+    headers,
+    body: formData,
+  });
+
+  if (res.status === 401) {
+    clearAuth();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`;
+    try {
+      const body = (await res.json()) as { message?: string; error?: string };
+      message = body.message ?? body.error ?? message;
+    } catch { /* ignore */ }
+    throw new Error(message);
+  }
+
+  return res.json() as Promise<Product>;
+}

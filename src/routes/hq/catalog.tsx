@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { LayoutDashboard, Plus, Search, Trash2 } from "lucide-react";
+import { LayoutDashboard, Plus, Search, Trash2, ImagePlus, Package } from "lucide-react";
 import { toast } from "sonner";
 import * as Dialog from "@radix-ui/react-dialog";
 import { queryClient } from "@/router";
@@ -18,10 +18,34 @@ import {
   deleteCategory,
   addBarcode,
   deleteBarcode,
+  uploadProductImage,
+  resolveAdminImageUrl,
   type Product,
   type Category,
   type CreateProductRequest,
 } from "@/lib/api/catalog";
+
+function ProductThumbnail({ imageUrl, name }: { imageUrl?: string | null; name: string }) {
+  const [errored, setErrored] = useState(false);
+  const src = resolveAdminImageUrl(imageUrl);
+
+  if (!src || errored) {
+    return (
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
+        <Package className="size-4" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={name}
+      onError={() => setErrored(true)}
+      className="size-10 shrink-0 rounded-md border border-border bg-white object-contain p-0.5"
+    />
+  );
+}
 
 function SkeletonRow({ cols }: { cols: number }) {
   return (
@@ -59,10 +83,24 @@ function ProductModal({
     active: product?.active ?? true,
   });
   const [newBarcode, setNewBarcode] = useState("");
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [localPreview, setLocalPreview] = useState<string>("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const uploadMut = useMutation({
+    mutationFn: ({ productId, file }: { productId: string; file: File }) =>
+      uploadProductImage(productId, file),
+    onSuccess: (updated) => {
+      setForm((f) => ({ ...f, imageUrl: updated.imageUrl ?? "" }));
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      toast.success("Product photo uploaded");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const createMut = useMutation({
-    mutationFn: () =>
-      createProduct({
+    mutationFn: async () => {
+      const created = await createProduct({
         categoryId: form.categoryId,
         name: form.name,
         description: form.description,
@@ -72,7 +110,12 @@ function ProductModal({
         specs: form.specs,
         warranty: form.warranty,
         barcodes: form.barcodes,
-      }),
+      });
+      if (pendingFile && created?.id) {
+        await uploadProductImage(created.id, pendingFile);
+      }
+      return created;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
       toast.success("Product created");
@@ -117,13 +160,30 @@ function ProductModal({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      toast.error("Please select a JPEG, PNG, or WebP image (max 10 MB).");
+      return;
+    }
+    if (product) {
+      uploadMut.mutate({ productId: product.id, file });
+    } else {
+      setPendingFile(file);
+      setLocalPreview(URL.createObjectURL(file));
+    }
+    e.target.value = "";
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (product) updateMut.mutate();
     else createMut.mutate();
   }
 
-  const isPending = createMut.isPending || updateMut.isPending;
+  const isPending = createMut.isPending || updateMut.isPending || uploadMut.isPending;
+  const previewSrc = localPreview || resolveAdminImageUrl(form.imageUrl);
 
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
@@ -177,13 +237,67 @@ function ProductModal({
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
               />
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="imageUrl">Image URL</Label>
-              <Input
-                id="imageUrl"
-                value={form.imageUrl ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
-              />
+            <div className="space-y-2 rounded-md border border-border p-3">
+              <Label>Product Photo</Label>
+              <div className="flex items-center gap-3">
+                {previewSrc ? (
+                  <img
+                    src={previewSrc}
+                    alt={form.name || "Product preview"}
+                    className="size-16 shrink-0 rounded-lg border border-border bg-white object-contain p-1"
+                  />
+                ) : (
+                  <div className="flex size-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-border bg-muted text-muted-foreground">
+                    <Package className="size-6" />
+                  </div>
+                )}
+                <div className="flex-1 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={uploadMut.isPending}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <ImagePlus className="size-4" />
+                      {uploadMut.isPending
+                        ? "Uploading…"
+                        : previewSrc
+                          ? "Replace Photo"
+                          : "Upload Photo"}
+                    </Button>
+                    {(form.imageUrl || localPreview) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setPendingFile(null);
+                          setLocalPreview("");
+                          setForm((f) => ({ ...f, imageUrl: "" }));
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                  <Input
+                    id="imageUrl"
+                    placeholder="Or paste external image URL (https://…)"
+                    value={form.imageUrl?.startsWith("/uploads/") ? "" : (form.imageUrl ?? "")}
+                    onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
             </div>
             <div className="space-y-1">
               <Label htmlFor="categoryId">Category</Label>
@@ -488,7 +602,12 @@ export function CatalogPage() {
                     key={p.id}
                     className="border-b border-border last:border-0 hover:bg-muted/30"
                   >
-                    <td className="px-4 py-3 font-medium">{p.name}</td>
+                    <td className="px-4 py-3 font-medium">
+                      <div className="flex items-center gap-3">
+                        <ProductThumbnail imageUrl={p.imageUrl} name={p.name} />
+                        <span>{p.name}</span>
+                      </div>
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{p.sku}</td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {p.categoryName ?? p.categoryId}
