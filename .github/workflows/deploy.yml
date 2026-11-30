@@ -45,7 +45,7 @@ jobs:
         env:
           # Defaults to /<repo-name>/ for GitHub Pages project sites; override with VITE_BASE_PATH="/" for custom domains
           VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || format('/{0}/', github.event.repository.name) }}
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '' }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || secrets.VITE_API_BASE_URL || vars.CENTRAL_API_URL || secrets.CENTRAL_API_URL || '' }}
         run: |
           pnpm build
           # SPA fallback so refreshing nested routes works on GitHub Pages
