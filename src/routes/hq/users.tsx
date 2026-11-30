@@ -14,6 +14,7 @@ import {
   updateUser,
   deleteUser,
   resetPassword,
+  setPin,
   type AdminUser,
   type CreateUserRequest,
   type UserRole,
@@ -269,6 +270,93 @@ function ResetPasswordModal({
   );
 }
 
+function SetPinModal({
+  open,
+  onClose,
+  user,
+}: {
+  open: boolean;
+  onClose: () => void;
+  user: AdminUser;
+}) {
+  const [pin, setPinValue] = useState("");
+  const [confirm, setConfirm] = useState("");
+
+  const mut = useMutation({
+    mutationFn: () => setPin(user.id, { pin }),
+    onSuccess: () => {
+      toast.success(`PIN set for ${user.fullName}`);
+      setPinValue("");
+      setConfirm("");
+      onClose();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const mismatch = confirm.length > 0 && pin !== confirm;
+  const invalid = pin.length > 0 && !/^\d{4,6}$/.test(pin);
+
+  return (
+    <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card p-6 shadow-xl">
+          <Dialog.Title className="mb-1 text-lg font-semibold">Set PIN</Dialog.Title>
+          <p className="mb-4 text-sm text-muted-foreground">
+            Set a numeric PIN for <strong>{user.fullName}</strong>. 4–6 digits.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!mismatch && !invalid) mut.mutate();
+            }}
+            className="space-y-4"
+          >
+            <div className="space-y-1">
+              <Label htmlFor="setPinNew">New PIN</Label>
+              <Input
+                id="setPinNew"
+                type="password"
+                inputMode="numeric"
+                minLength={4}
+                maxLength={6}
+                placeholder="4–6 digits"
+                value={pin}
+                onChange={(e) => setPinValue(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                required
+              />
+              {invalid && <p className="text-xs text-destructive">PIN must be 4–6 digits.</p>}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="setPinConfirm">Confirm PIN</Label>
+              <Input
+                id="setPinConfirm"
+                type="password"
+                inputMode="numeric"
+                minLength={4}
+                maxLength={6}
+                placeholder="Re-enter PIN"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                required
+              />
+              {mismatch && <p className="text-xs text-destructive">PINs do not match.</p>}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={mut.isPending || mismatch || invalid || pin.length < 4}>
+                {mut.isPending ? "Saving…" : "Set PIN"}
+              </Button>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 function SkeletonRow() {
   return (
     <tr className="border-b border-border">
@@ -285,6 +373,7 @@ export function UsersPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editUser, setEditUser] = useState<AdminUser | null>(null);
   const [resetUser, setResetUser] = useState<AdminUser | null>(null);
+  const [pinUser, setPinUser] = useState<AdminUser | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<UserRole | "">("");
 
@@ -448,6 +537,13 @@ export function UsersPage() {
                     <Button
                       size="sm"
                       variant="ghost"
+                      onClick={() => setPinUser(u)}
+                    >
+                      Set PIN
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       className="text-destructive hover:text-destructive"
                       disabled={deleteMut.isPending}
                       onClick={() => {
@@ -479,6 +575,9 @@ export function UsersPage() {
       )}
       {resetUser && (
         <ResetPasswordModal open onClose={() => setResetUser(null)} user={resetUser} />
+      )}
+      {pinUser && (
+        <SetPinModal open onClose={() => setPinUser(null)} user={pinUser} />
       )}
     </div>
   );

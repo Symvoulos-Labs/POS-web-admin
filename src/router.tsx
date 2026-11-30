@@ -190,6 +190,7 @@ export const queryClient = new QueryClient({
 
 export const router = createRouter({
   routeTree,
+  basepath: import.meta.env.BASE_URL,
   context: {},
   scrollRestoration: true,
 });

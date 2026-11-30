@@ -38,6 +38,10 @@ export interface ResetPasswordRequest {
   newPassword: string;
 }
 
+export interface SetPinRequest {
+  pin: string;
+}
+
 export async function fetchUsers(): Promise<AdminUser[]> {
   const res = await adminGet<PageResponse<AdminUser> | AdminUser[]>("users");
   return unwrapPage(res);
@@ -57,4 +61,8 @@ export function deleteUser(id: string): Promise<void> {
 
 export function resetPassword(id: string, body: ResetPasswordRequest): Promise<void> {
   return adminPost<void>(`users/${id}/reset-password`, body);
+}
+
+export function setPin(id: string, body: SetPinRequest): Promise<void> {
+  return adminPost<void>(`users/${id}/set-pin`, body);
 }
