@@ -13,6 +13,7 @@ import {
   fetchCategories,
   createProduct,
   updateProduct,
+  setProductStatus,
   createCategory,
   updateCategory,
   deleteCategory,
@@ -546,6 +547,16 @@ export function CatalogPage() {
   const totalPages = Math.max(1, productsPage?.totalPages ?? 1);
   const totalElements = productsPage?.totalElements ?? 0;
 
+  const statusMut = useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+      setProductStatus(id, active),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      toast.success(updated.active ? "Product activated" : "Product deactivated");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
@@ -656,7 +667,17 @@ export function CatalogPage() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex justify-end">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={statusMut.isPending}
+                          onClick={() =>
+                            statusMut.mutate({ id: p.id, active: !p.active })
+                          }
+                        >
+                          {p.active ? "Deactivate" : "Activate"}
+                        </Button>
                         <Button
                           size="sm"
                           variant="ghost"

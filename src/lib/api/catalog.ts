@@ -1,4 +1,4 @@
-import { adminGet, adminPost, adminPut, adminDelete, unwrapPage, type PageResponse } from "../api";
+import { adminGet, adminPost, adminPut, adminPatch, adminDelete, unwrapPage, type PageResponse } from "../api";
 
 export interface Category {
   id: string;
@@ -95,8 +95,8 @@ export function updateProduct(id: string, body: UpdateProductRequest): Promise<P
   return adminPut<Product>(`products/${id}`, body);
 }
 
-export function deleteProduct(id: string): Promise<void> {
-  return adminDelete<void>(`products/${id}`);
+export function setProductStatus(id: string, active: boolean): Promise<Product> {
+  return adminPatch<Product>(`products/${id}/status`, { active });
 }
 
 export async function fetchCategories(): Promise<Category[]> {
