@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  fetchProducts,
+  fetchProductsPage,
   fetchCategories,
   createProduct,
   updateProduct,
@@ -518,16 +518,23 @@ function CategoryModal({
 }
 
 export function CatalogPage() {
+  const PAGE_SIZE = 20;
   const [tab, setTab] = useState<"products" | "categories">("products");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
   const [addProductOpen, setAddProductOpen] = useState(false);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
   const [addCategoryOpen, setAddCategoryOpen] = useState(false);
   const [editCategory, setEditCategory] = useState<Category | null>(null);
 
-  const { data: products, isLoading: prodLoading } = useQuery({
-    queryKey: ["products"],
-    queryFn: fetchProducts,
+  const { data: productsPage, isLoading: prodLoading } = useQuery({
+    queryKey: ["products", "page", page, PAGE_SIZE, search],
+    queryFn: () =>
+      fetchProductsPage({
+        page,
+        size: PAGE_SIZE,
+        search: search.trim() || undefined,
+      }),
   });
 
   const { data: categories, isLoading: catLoading } = useQuery({
@@ -535,12 +542,9 @@ export function CatalogPage() {
     queryFn: fetchCategories,
   });
 
-  const filteredProducts = products?.filter(
-    (p) =>
-      !search ||
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.sku.toLowerCase().includes(search.toLowerCase()),
-  );
+  const products = productsPage?.content;
+  const totalPages = Math.max(1, productsPage?.totalPages ?? 1);
+  const totalElements = productsPage?.totalElements ?? 0;
 
   return (
     <div className="space-y-4">
@@ -574,7 +578,10 @@ export function CatalogPage() {
                 className="pl-9"
                 placeholder="Search by name or SKU…"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(0);
+                }}
               />
             </div>
             <Button onClick={() => setAddProductOpen(true)}>
@@ -582,6 +589,31 @@ export function CatalogPage() {
               Add Product
             </Button>
           </div>
+          {totalElements > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+              <span>
+                Page {page + 1} of {totalPages} · {totalElements} products
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 0 || prodLoading}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page + 1 >= totalPages || prodLoading}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="rounded-xl border border-border bg-card shadow-card overflow-hidden">
             <table className="w-full text-sm">
               <thead>
@@ -597,7 +629,7 @@ export function CatalogPage() {
               </thead>
               <tbody>
                 {prodLoading && Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={7} />)}
-                {filteredProducts?.map((p) => (
+                {products?.map((p) => (
                   <tr
                     key={p.id}
                     className="border-b border-border last:border-0 hover:bg-muted/30"
@@ -636,7 +668,7 @@ export function CatalogPage() {
                     </td>
                   </tr>
                 ))}
-                {!prodLoading && filteredProducts?.length === 0 && (
+                {!prodLoading && products?.length === 0 && (
                   <tr>
                     <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                       No products found.
@@ -672,6 +704,31 @@ export function CatalogPage() {
               Add Category
             </Button>
           </div>
+          {totalElements > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+              <span>
+                Page {page + 1} of {totalPages} · {totalElements} products
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 0 || prodLoading}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page + 1 >= totalPages || prodLoading}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="rounded-xl border border-border bg-card shadow-card overflow-hidden">
             <table className="w-full text-sm">
               <thead>

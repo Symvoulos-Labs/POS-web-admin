@@ -61,6 +61,27 @@ export interface UpdateCategoryRequest {
   description?: string;
 }
 
+export interface FetchProductsParams {
+  page?: number;
+  size?: number;
+  search?: string;
+  categoryId?: string;
+  activeOnly?: boolean;
+}
+
+export async function fetchProductsPage(
+  params: FetchProductsParams = {},
+): Promise<PageResponse<Product>> {
+  const qs = new URLSearchParams();
+  if (params.page !== undefined) qs.set("page", String(params.page));
+  if (params.size !== undefined) qs.set("size", String(params.size));
+  if (params.search) qs.set("search", params.search);
+  if (params.categoryId) qs.set("categoryId", params.categoryId);
+  if (params.activeOnly !== undefined) qs.set("activeOnly", String(params.activeOnly));
+  const query = qs.toString();
+  return adminGet<PageResponse<Product>>(query ? `products?${query}` : "products");
+}
+
 export async function fetchProducts(): Promise<Product[]> {
   const res = await adminGet<PageResponse<Product> | Product[]>("products");
   return unwrapPage(res);
