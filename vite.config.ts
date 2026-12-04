@@ -5,22 +5,31 @@ import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+  const port = Number(env["VITE_PORT"] || 5174);
+  const apiTarget = env["CENTRAL_API_URL"] || "http://localhost:8080";
+  const proxy = {
+    "/api": {
+      target: apiTarget,
+      changeOrigin: true,
+    },
+    "/uploads": {
+      target: apiTarget,
+      changeOrigin: true,
+    },
+  };
 
   return {
     base: env["VITE_BASE_PATH"] || "/",
     plugins: [react(), tailwindcss(), tsconfigPaths()],
     server: {
-      port: Number(env["VITE_PORT"] || 5174),
-      proxy: {
-        "/api": {
-          target: env["CENTRAL_API_URL"] || "http://localhost:8080",
-          changeOrigin: true,
-        },
-        "/uploads": {
-          target: env["CENTRAL_API_URL"] || "http://localhost:8080",
-          changeOrigin: true,
-        },
-      },
+      port,
+      allowedHosts: true,
+      proxy,
+    },
+    preview: {
+      port,
+      allowedHosts: true,
+      proxy,
     },
   };
 });
