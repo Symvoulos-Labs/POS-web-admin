@@ -118,8 +118,11 @@ export function adminPut<T>(path: string, body: unknown): Promise<T> {
 }
 
 /** DELETE /api/v1/admin/<path> */
-export function adminDelete<T>(path: string): Promise<T> {
-  return request<T>(`/api/v1/admin/${path}`, { method: "DELETE" });
+export function adminDelete<T>(path: string, body?: unknown): Promise<T> {
+  return request<T>(`/api/v1/admin/${path}`, {
+    method: "DELETE",
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
 }
 
 /** Spring Data Page<T> envelope */
