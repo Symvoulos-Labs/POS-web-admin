@@ -121,7 +121,13 @@ function ProductModal({
         branchIds: form.branchIds,
       });
       if (pendingFile && created?.id) {
-        await uploadProductImage(created.id, pendingFile);
+        try {
+          await uploadProductImage(created.id, pendingFile);
+        } catch (err) {
+          queryClient.invalidateQueries({ queryKey: ["products"] });
+          const msg = err instanceof Error ? err.message : "Image upload failed";
+          throw new Error(`Product created, but image upload failed: ${msg}`);
+        }
       }
       return created;
     },
