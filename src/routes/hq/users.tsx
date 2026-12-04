@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Users, Plus, Search } from "lucide-react";
+import { Users, Plus, Search, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import * as Dialog from "@radix-ui/react-dialog";
 import { queryClient } from "@/router";
@@ -23,6 +23,28 @@ import { fetchBranches } from "@/lib/api/branches";
 
 const BRANCH_ROLES: UserRole[] = ["BRANCH_MANAGER", "STORE_KEEPER", "CASHIER"];
 const ALL_ROLES: UserRole[] = ["SUPER_ADMIN", "HQ_ADMIN", "BRANCH_MANAGER", "STORE_KEEPER", "CASHIER"];
+
+function PasswordInput(props: React.ComponentProps<"input">) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="relative">
+      <Input
+        {...props}
+        type={visible ? "text" : "password"}
+        className="pr-10"
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+        aria-label={visible ? "Hide password" : "Show password"}
+      >
+        {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
+    </div>
+  );
+}
 
 function roleBadgeVariant(role: UserRole) {
   if (role === "SUPER_ADMIN") return "default" as const;
@@ -134,9 +156,8 @@ function UserFormModal({
             {!user && (
               <div className="space-y-1">
                 <Label htmlFor="password">Password</Label>
-                <Input
+                <PasswordInput
                   id="password"
-                  type="password"
                   value={form.password}
                   onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                   required
@@ -247,9 +268,8 @@ function ResetPasswordModal({
           >
             <div className="space-y-1">
               <Label htmlFor="newPassword">New Password</Label>
-              <Input
+              <PasswordInput
                 id="newPassword"
-                type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
@@ -569,7 +589,7 @@ export function UsersPage() {
         </table>
       </div>
 
-      <UserFormModal open={addOpen} onClose={() => setAddOpen(false)} />
+      {addOpen && <UserFormModal open onClose={() => setAddOpen(false)} />}
       {editUser && (
         <UserFormModal open onClose={() => setEditUser(null)} user={editUser} />
       )}
