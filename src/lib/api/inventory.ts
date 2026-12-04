@@ -1,4 +1,4 @@
-import { adminGet, adminPost, unwrapPage, type PageResponse } from "../api";
+import { adminGet, adminPost, adminPut, unwrapPage, type PageResponse } from "../api";
 
 export interface StockEntry {
   productId: string;
@@ -33,6 +33,13 @@ export interface TransferItem {
   quantity: number;
 }
 
+export interface TransferUnit {
+  id: string;
+  unitBarcode: string;
+  serialNumber?: string | null;
+  status: "IN_STOCK" | "IN_TRANSIT" | "SOLD" | "LOST_IN_TRANSIT" | string;
+}
+
 export interface Transfer {
   id: string;
   sourceBranchId: string;
@@ -41,8 +48,16 @@ export interface Transfer {
   destinationBranchName?: string;
   productId?: string;
   productName?: string;
+  productSku?: string;
   quantity?: number;
-  status: "PENDING" | "IN_TRANSIT" | "RECEIVED";
+  receivedQuantity?: number | null;
+  dispatchedBy?: string | null;
+  receivedBy?: string | null;
+  dispatchedAt?: string | null;
+  receivedAt?: string | null;
+  discrepancyNotes?: string | null;
+  units?: TransferUnit[];
+  status: "PENDING" | "IN_TRANSIT" | "RECEIVED" | "PARTIALLY_RECEIVED" | "LOST" | "CANCELLED";
   items?: TransferItem[];
   createdAt: string;
 }
@@ -74,4 +89,8 @@ export function fetchTransfers(): Promise<Transfer[]> {
 
 export function createTransfer(body: CreateTransferRequest): Promise<Transfer> {
   return adminPost<Transfer>("transfers", body);
+}
+
+export function markTransferLost(id: string, notes?: string): Promise<Transfer> {
+  return adminPut<Transfer>(`transfers/${id}/lost`, notes ? { notes } : {});
 }

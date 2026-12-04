@@ -15,36 +15,48 @@ import {
 function PricingRow({ branchId, item }: { branchId: string; item: BranchProductPricing }) {
   const [editing, setEditing] = useState(false);
   const [inputVal, setInputVal] = useState(
-    item.overridePrice != null ? String(item.overridePrice) : "",
+    item.priceOverride != null ? String(item.priceOverride) : "",
   );
+  const [editingDiscount, setEditingDiscount] = useState(false);
+  const [discountVal, setDiscountVal] = useState(String(item.discountPct ?? 0));
   const [saved, setSaved] = useState(true);
 
   const mut = useMutation({
-    mutationFn: (body: { overridePrice?: number | null; active?: boolean }) =>
+    mutationFn: (body: { priceOverride?: number | null; discountPct?: number; active?: boolean }) =>
       updateBranchProductPricing(branchId, item.productId, body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["branch-pricing", branchId] });
       setSaved(true);
       setEditing(false);
+      setEditingDiscount(false);
     },
   });
 
   function handlePriceBlur() {
     const val = inputVal.trim() === "" ? null : Number(inputVal);
-    if (val !== item.overridePrice) {
-      mut.mutate({ overridePrice: val });
+    if (val !== item.priceOverride) {
+      mut.mutate({ priceOverride: val });
     } else {
       setEditing(false);
     }
   }
 
+  function handleDiscountBlur() {
+    const val = discountVal.trim() === "" ? 0 : Math.min(100, Math.max(0, Number(discountVal)));
+    if (val !== item.discountPct) {
+      mut.mutate({ discountPct: val });
+    } else {
+      setEditingDiscount(false);
+    }
+  }
+
   function handleActiveToggle() {
-    mut.mutate({ active: !item.active });
+    mut.mutate({ active: !item.branchActive });
   }
 
   return (
     <tr className="border-b border-border last:border-0 hover:bg-muted/30">
-      <td className="px-4 py-3 font-medium">{item.productTitle}</td>
+      <td className="px-4 py-3 font-medium">{item.productName}</td>
       <td className="px-4 py-3 text-muted-foreground">{item.sku}</td>
       <td className="px-4 py-3 text-muted-foreground">{item.basePrice.toFixed(2)}</td>
       <td className="px-4 py-3">
@@ -74,10 +86,46 @@ function PricingRow({ branchId, item }: { branchId: string; item: BranchProductP
               setSaved(false);
             }}
           >
-            {item.overridePrice != null ? (
-              <span className="font-semibold text-primary">{item.overridePrice.toFixed(2)}</span>
+            {item.priceOverride != null ? (
+              <span className="font-semibold text-primary">{item.priceOverride.toFixed(2)}</span>
             ) : (
               <span className="text-muted-foreground italic">— (base price)</span>
+            )}
+          </button>
+        )}
+      </td>
+      <td className="px-4 py-3">
+        {editingDiscount ? (
+          <Input
+            autoFocus
+            className="h-7 w-24 py-1 text-sm"
+            value={discountVal}
+            onChange={(e) => {
+              setDiscountVal(e.target.value);
+              setSaved(false);
+            }}
+            onBlur={handleDiscountBlur}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleDiscountBlur();
+              if (e.key === "Escape") setEditingDiscount(false);
+            }}
+            type="number"
+            step="0.1"
+            min="0"
+            max="100"
+          />
+        ) : (
+          <button
+            className="rounded px-1 text-sm hover:bg-muted"
+            onClick={() => {
+              setEditingDiscount(true);
+              setSaved(false);
+            }}
+          >
+            {item.discountPct > 0 ? (
+              <span className="font-semibold text-primary">{item.discountPct}%</span>
+            ) : (
+              <span className="text-muted-foreground">0%</span>
             )}
           </button>
         )}
@@ -91,7 +139,7 @@ function PricingRow({ branchId, item }: { branchId: string; item: BranchProductP
       </td>
       <td className="px-4 py-3">
         <button onClick={handleActiveToggle} disabled={mut.isPending}>
-          {item.active ? (
+          {item.branchActive ? (
             <Badge variant="success">Active</Badge>
           ) : (
             <Badge variant="outline">Inactive</Badge>
@@ -164,6 +212,7 @@ export function PricingPage() {
                 <th className="px-4 py-3 text-left font-semibold">SKU</th>
                 <th className="px-4 py-3 text-left font-semibold">Base Price</th>
                 <th className="px-4 py-3 text-left font-semibold">Override Price</th>
+                <th className="px-4 py-3 text-left font-semibold">Discount %</th>
                 <th className="px-4 py-3 text-left font-semibold">Save State</th>
                 <th className="px-4 py-3 text-left font-semibold">Active</th>
               </tr>
@@ -172,7 +221,7 @@ export function PricingPage() {
               {pricingLoading &&
                 Array.from({ length: 5 }).map((_, i) => (
                   <tr key={i} className="border-b border-border">
-                    {Array.from({ length: 6 }).map((_, j) => (
+                    {Array.from({ length: 7 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 animate-pulse rounded bg-muted" />
                       </td>
@@ -182,7 +231,7 @@ export function PricingPage() {
               {isError && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-8 text-center text-sm text-destructive"
                   >
                     Failed to load pricing data.
@@ -195,10 +244,10 @@ export function PricingPage() {
               {!pricingLoading && !isError && pricing?.length === 0 && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-8 text-center text-muted-foreground"
                   >
-                    No products found for this branch.
+                    No products assigned to this branch.
                   </td>
                 </tr>
               )}

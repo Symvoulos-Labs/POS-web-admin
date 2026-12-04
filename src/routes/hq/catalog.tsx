@@ -25,6 +25,7 @@ import {
   type Category,
   type CreateProductRequest,
 } from "@/lib/api/catalog";
+import { fetchBranches } from "@/lib/api/branches";
 
 function ProductThumbnail({ imageUrl, name }: { imageUrl?: string | null; name: string }) {
   const [errored, setErrored] = useState(false);
@@ -81,7 +82,13 @@ function ProductModal({
     specs: product?.specs ?? "",
     warranty: product?.warranty ?? "",
     barcodes: product?.barcodes ?? [],
+    branchIds: product?.assignedBranchIds ?? [],
     active: product?.active ?? true,
+  });
+  const { data: branches = [] } = useQuery({
+    queryKey: ["branches"],
+    queryFn: fetchBranches,
+    enabled: open,
   });
   const [newBarcode, setNewBarcode] = useState("");
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -111,6 +118,7 @@ function ProductModal({
         specs: form.specs,
         warranty: form.warranty,
         barcodes: form.barcodes,
+        branchIds: form.branchIds,
       });
       if (pendingFile && created?.id) {
         await uploadProductImage(created.id, pendingFile);
@@ -136,6 +144,7 @@ function ProductModal({
         specs: form.specs,
         warranty: form.warranty,
         active: form.active,
+        branchIds: form.branchIds,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -332,6 +341,32 @@ function ProductModal({
                   value={form.warranty ?? ""}
                   onChange={(e) => setForm((f) => ({ ...f, warranty: e.target.value }))}
                 />
+              </div>
+            </div>
+            <div className="space-y-1.5 rounded-md border border-border p-3">
+              <Label>Assign to Branches (initial stock = 0)</Label>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                {branches.map((b) => {
+                  const checked = (form.branchIds ?? []).includes(b.id);
+                  return (
+                    <label key={b.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...(form.branchIds ?? []), b.id]
+                            : (form.branchIds ?? []).filter((id) => id !== b.id);
+                          setForm((f) => ({ ...f, branchIds: next }));
+                        }}
+                      />
+                      <span>{b.name}</span>
+                    </label>
+                  );
+                })}
+                {branches.length === 0 && (
+                  <p className="col-span-2 text-xs text-muted-foreground">No branches available.</p>
+                )}
               </div>
             </div>
             {product && (

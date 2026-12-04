@@ -1,30 +1,28 @@
-import { adminPatch } from "../api";
-import { fetchProducts } from "./catalog";
+import { adminGet, adminPatch } from "../api";
 
 export interface BranchProductPricing {
+  branchId: string;
   productId: string;
-  productTitle: string;
+  productName: string;
   sku: string;
   basePrice: number;
-  overridePrice: number | null;
-  active: boolean;
+  priceOverride: number | null;
+  effectivePrice: number;
+  discountPct: number;
+  branchActive: boolean;
+  globalActive: boolean;
+  effectiveActive: boolean;
+  updatedAt?: string;
 }
 
 export interface UpdatePricingRequest {
-  overridePrice?: number | null;
+  priceOverride?: number | null;
+  discountPct?: number;
   active?: boolean;
 }
 
-export async function fetchBranchPricing(_branchId: string): Promise<BranchProductPricing[]> {
-  const products = await fetchProducts();
-  return products.map((p) => ({
-    productId: p.id,
-    productTitle: p.name,
-    sku: p.sku,
-    basePrice: p.price,
-    overridePrice: null,
-    active: p.active,
-  }));
+export async function fetchBranchPricing(branchId: string): Promise<BranchProductPricing[]> {
+  return adminGet<BranchProductPricing[]>(`branches/${branchId}/pricing`);
 }
 
 export function updateBranchProductPricing(

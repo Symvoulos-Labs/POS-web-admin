@@ -14,6 +14,7 @@ import {
   adjustStock,
   fetchTransfers,
   createTransfer,
+  markTransferLost,
   type StockEntry,
   type Transfer,
 } from "@/lib/api/inventory";
@@ -373,15 +374,16 @@ export function InventoryPage() {
                 <th className="px-4 py-3 text-left font-semibold">From</th>
                 <th className="px-4 py-3 text-left font-semibold">To</th>
                 <th className="px-4 py-3 text-left font-semibold">Status</th>
-                <th className="px-4 py-3 text-left font-semibold">Items</th>
+                <th className="px-4 py-3 text-left font-semibold">Items &amp; Units</th>
                 <th className="px-4 py-3 text-left font-semibold">Created</th>
+                <th className="px-4 py-3 text-left font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
               {trLoading &&
                 Array.from({ length: 3 }).map((_, i) => (
                   <tr key={i} className="border-b border-border">
-                    {Array.from({ length: 6 }).map((_, j) => (
+                    {Array.from({ length: 7 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 animate-pulse rounded bg-muted" />
                       </td>
@@ -400,18 +402,70 @@ export function InventoryPage() {
                   </td>
                   <td className="px-4 py-3">
                     <Badge variant={transferStatusVariant(t.status)}>{t.status}</Badge>
+                    {t.dispatchedBy && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        By {t.dispatchedBy}
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {t.items ? `${t.items.length} items` : `${t.productName ?? t.productId ?? "Item"} (×${t.quantity ?? 1})`}
+                    <div>
+                      {t.items
+                        ? `${t.items.length} items`
+                        : `${t.productName ?? t.productId ?? "Item"} (×${t.receivedQuantity != null ? `${t.receivedQuantity}/${t.quantity ?? 1}` : (t.quantity ?? 1)})`}
+                    </div>
+                    {t.units && t.units.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {t.units.map((u) => (
+                          <span
+                            key={u.id}
+                            className={`rounded px-1.5 py-0.5 font-mono text-[11px] ${
+                              u.status === "LOST_IN_TRANSIT"
+                                ? "bg-destructive/15 text-destructive"
+                                : u.status === "IN_TRANSIT"
+                                  ? "bg-amber-500/15 text-amber-700"
+                                  : "bg-muted text-foreground"
+                            }`}
+                          >
+                            {u.unitBarcode}
+                            {u.serialNumber ? ` (${u.serialNumber})` : ""} · {u.status}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {t.discrepancyNotes && (
+                      <p className="mt-1 text-xs text-destructive">{t.discrepancyNotes}</p>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {new Date(t.createdAt).toLocaleDateString()}
+                  </td>
+                  <td className="px-4 py-3">
+                    {t.status === "IN_TRANSIT" && (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={async () => {
+                          const notes = window.prompt("Reason / notes for marking shipment lost in transit:", "Missing in transit");
+                          if (notes === null) return;
+                          try {
+                            await markTransferLost(t.id, notes);
+                            queryClient.invalidateQueries({ queryKey: ["transfers"] });
+                            toast.success("Transfer marked as LOST");
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Failed to mark lost");
+                          }
+                        }}
+                      >
+                        Mark Lost
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}
               {!trLoading && transfers?.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                     No transfers yet.
                   </td>
                 </tr>

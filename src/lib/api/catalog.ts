@@ -26,6 +26,7 @@ export interface Product {
   version?: number;
   active: boolean;
   barcodes?: string[];
+  assignedBranchIds?: string[];
 }
 
 export interface CreateProductRequest {
@@ -38,6 +39,7 @@ export interface CreateProductRequest {
   specs?: string;
   warranty?: string;
   barcodes?: string[];
+  branchIds?: string[];
 }
 
 export interface UpdateProductRequest {
@@ -49,6 +51,7 @@ export interface UpdateProductRequest {
   specs?: string;
   warranty?: string;
   active: boolean;
+  branchIds?: string[];
 }
 
 export interface CreateCategoryRequest {
