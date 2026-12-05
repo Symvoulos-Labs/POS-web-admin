@@ -84,6 +84,7 @@ function ProductModal({
     barcodes: product?.barcodes ?? [],
     branchIds: product?.assignedBranchIds ?? [],
     active: product?.active ?? true,
+    trackSerial: product?.trackSerial ?? true,
   });
   const { data: branches = [] } = useQuery({
     queryKey: ["branches"],
@@ -119,6 +120,7 @@ function ProductModal({
         warranty: form.warranty,
         barcodes: form.barcodes,
         branchIds: form.branchIds,
+        trackSerial: form.trackSerial ?? true,
       });
       if (pendingFile && created?.id) {
         try {
@@ -151,6 +153,7 @@ function ProductModal({
         warranty: form.warranty,
         active: form.active,
         branchIds: form.branchIds,
+        trackSerial: form.trackSerial ?? true,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -375,6 +378,14 @@ function ProductModal({
                 )}
               </div>
             </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.trackSerial ?? true}
+                onChange={(e) => setForm((f) => ({ ...f, trackSerial: e.target.checked }))}
+              />
+              <span>Track Serial / IMEI per unit</span>
+            </label>
             {product && (
               <div className="flex gap-6">
                 <label className="flex items-center gap-2 text-sm">
